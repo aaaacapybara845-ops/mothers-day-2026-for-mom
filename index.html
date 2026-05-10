@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#07061a">
+<title>致妈妈</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  :root {
+    --ink: #f8eef5;
+    --ink-soft: #d8c4de;
+    --ink-dim: #a998b8;
+    --pink: #ffc8dc;
+    --pink-soft: #ffe0ec;
+    --gold: #ffd99a;
+    --stem: #86a37a;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #05041a;
+  }
+  body {
+    font-family: "Songti SC", "SimSun", "STSong", "Source Han Serif SC",
+                 "Noto Serif CJK SC", "Noto Serif SC", serif;
+    color: var(--ink);
+    position: fixed;
+    inset: 0;
+    font-weight: 400;
+  }
+
+  /* 背景层 —— Canvas 星空 + 渐变 + 胶片噪点 */
+  #starfield { position: fixed; inset: 0; z-index: 0; }
+  #nebula    { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  .grain {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0.08;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.8'/></svg>");
+    mix-blend-mode: overlay;
+  }
+  .vignette {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.5) 100%);
+  }
+  #heart-canvas { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+
+  /* 场景 */
+  .scene {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: max(env(safe-area-inset-top), 24px) max(env(safe-area-inset-right), 28px)
+             max(env(safe-area-inset-bottom), 24px) max(env(safe-area-inset-left), 28px);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.2s;
+  }
+  .scene.active { opacity: 1; visibility: visible; pointer-events: auto; }
+
+  /* 制作者署名 —— 始终浮在底部 */
+  .signature {
+    position: fixed;
+    bottom: max(env(safe-area-inset-bottom), 14px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 99;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+    opacity: 0.75;
+  }
+  .signature-line {
+    width: 24px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 210, 235, 0.55), transparent);
+  }
+  .signature-text {
+    font-family: "Noto Serif SC", serif;
+    font-size: 13px;
+    color: var(--ink-soft);
+    letter-spacing: 0.1em;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .signature-prefix {
+    opacity: 0.75;
+  }
+  .signature-char {
+    font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "DFKai-SB",
+                 "Songti SC", serif;
+    font-size: 22px;
+    color: var(--pink-soft);
+    letter-spacing: 0;
+    text-shadow: 0 0 12px rgba(255, 210, 235, 0.7);
+    animation: sigPulse 3.5s ease-in-out infinite;
+    line-height: 1;
+    position: relative;
+    padding: 0 2px;
+  }
+  .signature-stamp {
+    display: inline-block;
+    margin-left: 2px;
+    width: 16px;
+    height: 16px;
+    border: 1.2px solid rgba(255, 140, 170, 0.75);
+    border-radius: 2px;
+    position: relative;
+    transform: translateY(2px);
+    background: rgba(255, 100, 140, 0.08);
+  }
+  .signature-stamp::before {
+    content: '梓';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "DFKai-SB",
+                 "Songti SC", serif;
+    font-size: 12px;
+    color: rgba(255, 140, 170, 0.95);
+    line-height: 1;
+  }
+  @keyframes sigPulse {
+    0%, 100% { opacity: 0.9; text-shadow: 0 0 12px rgba(255, 210, 235, 0.5); }
+    50%      { opacity: 1; text-shadow: 0 0 22px rgba(255, 210, 235, 0.95); }
+  }
+
+  /* ========== 封面 ========== */
+  .cover { text-align: center; }
+
+  /* ========== 密码锁 ========== */
+  .lock-title {
+    font-size: clamp(20px, 5.5vw, 26px);
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    margin-bottom: 40px;
+    background: linear-gradient(180deg, #fff 0%, #ffd6ea 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 20px rgba(255, 200, 230, 0.4));
+  }
+  .lock-dots {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 32px;
+    min-height: 16px;
+  }
+  .lock-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 210, 235, 0.45);
+    background: transparent;
+    transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .lock-dot.filled {
+    background: #ffc8dc;
+    border-color: #ffc8dc;
+    box-shadow: 0 0 12px rgba(255, 200, 230, 0.8);
+    transform: scale(1.1);
+  }
+  .lock-wrong .lock-dot {
+    animation: shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    border-color: rgba(255, 140, 170, 0.85);
+    background: rgba(255, 140, 170, 0.3);
+    box-shadow: 0 0 12px rgba(255, 140, 170, 0.5);
+  }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(3px); }
+    30%, 50%, 70% { transform: translateX(-5px); }
+    40%, 60% { transform: translateX(5px); }
+  }
+
+  .lock-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    max-width: 280px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .lock-key {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 210, 235, 0.3);
+    background: rgba(255, 210, 235, 0.05);
+    color: var(--ink);
+    font-family: "Noto Serif SC", serif;
+    font-size: 22px;
+    font-weight: 400;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    backdrop-filter: blur(6px);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .lock-key:active {
+    background: rgba(255, 210, 235, 0.25);
+    transform: scale(0.92);
+    box-shadow: 0 0 20px rgba(255, 200, 230, 0.5);
+  }
+  .lock-key.action {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--ink-soft);
+    opacity: 0.85;
+  }
+  .lock-key.empty {
+    visibility: hidden;
+  }
+  .cover-bouquet {
+    width: min(58vw, 280px);
+    height: min(58vw, 280px);
+    margin-bottom: 28px;
+    animation: float 6s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(-1deg); }
+    50% { transform: translateY(-10px) rotate(1deg); }
+  }
+  .cover-line {
+    font-size: clamp(13px, 3.6vw, 15px);
+    color: var(--ink-dim);
+    margin-bottom: 14px;
+  }
+  .cover-title {
+    font-size: clamp(32px, 9.5vw, 50px);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    margin-bottom: 20px;
+    background: linear-gradient(180deg, #fff 0%, #ffd6ea 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 30px rgba(255, 200, 230, 0.4));
+  }
+  .cover-sub {
+    font-size: clamp(10px, 2.6vw, 12px);
+    color: var(--ink-soft);
+    letter-spacing: 0.25em;
+    margin-bottom: 70px;
+    opacity: 0.6;
+    font-family: "Noto Serif SC", serif;
+  }
+  .btn-open {
+    position: relative;
+    padding: 16px 52px;
+    font-size: 14px;
+    font-family: inherit;
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid rgba(255, 210, 235, 0.55);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.4s;
+    animation: breathe 3s ease-in-out infinite;
+    backdrop-filter: blur(4px);
+  }
+  .btn-open:active { transform: scale(0.96); }
+  @keyframes breathe {
+    0%, 100% { box-shadow: 0 0 24px rgba(255, 200, 230, 0.35), inset 0 0 15px rgba(255, 200, 230, 0.12); }
+    50%      { box-shadow: 0 0 50px rgba(255, 200, 230, 0.75), inset 0 0 28px rgba(255, 200, 230, 0.28); }
+  }
+
+  /* ========== 游戏场景 ========== */
+  .game-header {
+    position: absolute;
+    top: max(env(safe-area-inset-top), 30px);
+    left: 0; right: 0;
+    text-align: center; z-index: 20;
+    padding: 0 28px;
+  }
+  .game-hint {
+    font-size: clamp(12px, 3.2vw, 14px);
+    color: var(--ink-soft);
+    opacity: 0.9;
+    margin-bottom: 16px;
+  }
+  .progress {
+    display: flex; justify-content: center; gap: 14px;
+  }
+  .progress-dot {
+    width: 28px; height: 2px;
+    background: rgba(255, 210, 235, 0.15);
+    border-radius: 2px;
+    transition: all 0.6s ease;
+  }
+  .progress-dot.collected {
+    background: linear-gradient(90deg, #ffd6ec, #ffb8d8);
+    box-shadow: 0 0 10px rgba(255, 210, 235, 0.8);
+  }
+
+  .flower-field { position: absolute; inset: 0; z-index: 15; pointer-events: none; }
+  .flower-item {
+    position: absolute;
+    width: 110px; height: 110px;
+    transform: translate(-50%, -50%);
+    cursor: default;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 1.2s ease, transform 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: transform, opacity;
+  }
+  .flower-item.active {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .flower-item.collected {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.8);
+    pointer-events: none;
+  }
+  .flower-item .flower-svg {
+    width: 100%; height: 100%;
+    filter: drop-shadow(0 0 12px rgba(255, 230, 245, 0.5));
+    animation: bob 5s ease-in-out infinite, glow 3.5s ease-in-out infinite;
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50%      { transform: translateY(-12px) rotate(3deg); }
+  }
+  @keyframes glow {
+    0%, 100% { filter: drop-shadow(0 0 12px rgba(255, 220, 240, 0.45)); }
+    50%      { filter: drop-shadow(0 0 25px rgba(255, 220, 240, 0.9)); }
+  }
+  .flower-item::before {
+    content: ''; position: absolute; inset: -18%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 220, 240, 0.2) 0%, transparent 65%);
+    pointer-events: none; z-index: -1;
+    animation: auraPulse 4s ease-in-out infinite;
+  }
+  @keyframes auraPulse {
+    0%, 100% { opacity: 0.5; transform: scale(1); }
+    50%      { opacity: 0.9; transform: scale(1.15); }
+  }
+
+  /* 萤火引路者 —— 发光小花 + 轨迹 */
+  #firefly-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+  }
+  .firefly {
+    position: fixed;
+    width: 36px; height: 36px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 52;
+    will-change: transform, left, top;
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .firefly svg {
+    width: 100%; height: 100%;
+    filter: drop-shadow(0 0 12px rgba(255, 230, 250, 0.95))
+            drop-shadow(0 0 24px rgba(255, 200, 230, 0.7));
+    animation: fireflyPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes fireflyPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(1.15); opacity: 0.85; }
+  }
+
+  /* ========== 阅读浮层 ========== */
+  .reader {
+    position: fixed; inset: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 5, 24, 0.7);
+    backdrop-filter: blur(20px) saturate(1.15);
+    -webkit-backdrop-filter: blur(20px) saturate(1.15);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.9s;
+    padding: 60px 36px 120px;
+  }
+  .reader.show { opacity: 1; visibility: visible; pointer-events: auto; }
+  .reader-inner {
+    max-width: 560px; width: 100%;
+    text-align: center;
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    padding: 10px 4px;
+    position: relative;
+  }
+  .reader-inner::-webkit-scrollbar { display: none; }
+
+  .reader-line {
+    font-size: clamp(16px, 4.5vw, 19px);
+    line-height: 2;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    text-shadow: 0 0 18px rgba(255, 200, 230, 0.4);
+    margin-bottom: 1.1em;
+    text-align: left;
+    text-indent: 2em;
+    visibility: hidden;
+  }
+  .reader-line.visible {
+    visibility: visible;
+  }
+  .reader-line .ch {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(2px);
+    transition: opacity 0.5s cubic-bezier(0.55, 0, 0.55, 0.2),
+                transform 0.5s cubic-bezier(0.55, 0, 0.55, 0.2),
+                filter 0.5s ease;
+  }
+  .reader-line.visible .ch {
+    animation: chIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .reader-line .ch.fading {
+    opacity: 0 !important;
+    transform: translateY(-6px) !important;
+    animation: none !important;
+    filter: blur(2px) !important;
+  }
+  @keyframes chIn {
+    0%   { opacity: 0; transform: translateY(8px); filter: blur(3px); }
+    50%  { opacity: 0.7; filter: blur(0.5px); }
+    100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
+
+  .reader-next {
+    position: absolute;
+    bottom: max(env(safe-area-inset-bottom), 40px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 38px;
+    font-size: 13px;
+    font-family: inherit;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    background: rgba(255, 210, 235, 0.12);
+    border: 1px solid rgba(255, 210, 235, 0.4);
+    border-radius: 999px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.8s ease, transform 0.3s, background 0.3s;
+    backdrop-filter: blur(10px);
+    z-index: 45;
+  }
+  .reader-next.show { opacity: 1; }
+  .reader-next:active {
+    transform: translateX(-50%) scale(0.96);
+    background: rgba(255, 210, 235, 0.22);
+  }
+
+  /* ========== 结尾 ========== */
+  .ending { text-align: center; }
+  .bouquet-wrap {
+    width: min(72vw, 340px);
+    height: min(72vw, 340px);
+    margin-bottom: 36px;
+    opacity: 0;
+    transform: scale(0.4);
+    filter: drop-shadow(0 0 40px rgba(255, 180, 220, 0.55));
+  }
+  .bouquet-wrap.bloom {
+    animation: bloom 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes bloom {
+    0%   { opacity: 0; transform: scale(0.3) translateY(40px); }
+    60%  { opacity: 1; transform: scale(1.05) translateY(-4px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .ending-lines {
+    margin-bottom: 36px;
+  }
+  .ending-main {
+    font-size: clamp(24px, 7vw, 34px);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    margin-bottom: 14px;
+    background: linear-gradient(180deg, #fff 0%, #ffc4de 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 25px rgba(255, 180, 220, 0.5));
+    opacity: 0; transform: translateY(12px);
+  }
+  .ending-sub {
+    font-size: clamp(13px, 3.4vw, 15px);
+    color: var(--pink-soft);
+    line-height: 1.8;
+    opacity: 0; transform: translateY(12px);
+  }
+  .ending-sig {
+    font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "DFKai-SB",
+                 "Songti SC", serif;
+    font-size: clamp(18px, 5vw, 22px);
+    color: var(--ink-soft);
+    margin-bottom: 50px;
+    opacity: 0; transform: translateY(12px);
+  }
+  .ending.show .ending-main  { animation: fadeUp 1.2s ease 1.4s forwards; }
+  .ending.show .ending-sub   { animation: fadeUp 1.2s ease 1.9s forwards; }
+  .ending.show .ending-sig   { animation: fadeUp 1.2s ease 2.6s forwards; }
+  .ending.show .btn-replay   { animation: fadeUp 1.2s ease 3.2s forwards; }
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .btn-replay {
+    padding: 11px 32px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--ink-dim);
+    background: transparent;
+    border: 1px solid rgba(200, 184, 220, 0.35);
+    border-radius: 999px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    opacity: 0; transform: translateY(12px);
+    transition: background 0.3s, transform 0.2s;
+  }
+  .btn-replay:active { transform: translateY(0) scale(0.96); background: rgba(200, 184, 220, 0.1); }
+
+  /* 粒子 */
+  .petal {
+    position: fixed; pointer-events: none;
+    z-index: 8; will-change: transform, opacity;
+  }
+
+  /* 音频控制 */
+  .audio-toggle {
+    position: fixed;
+    top: max(env(safe-area-inset-top), 18px);
+    right: max(env(safe-area-inset-right), 18px);
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(255, 210, 235, 0.08);
+    border: 1px solid rgba(255, 210, 235, 0.25);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--ink-soft);
+    font-size: 16px;
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    transition: opacity 0.6s, background 0.3s;
+  }
+  .audio-toggle.show { opacity: 0.75; }
+  .audio-toggle:active { background: rgba(255, 210, 235, 0.2); }
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+<canvas id="nebula"></canvas>
+<div class="grain"></div>
+<div class="vignette"></div>
+<canvas id="heart-canvas"></canvas>
+
+<audio id="bgm" loop preload="auto"><source src="bgm.mp3" type="audio/mpeg"></audio>
+<div class="audio-toggle" id="audio-toggle" title="背景音乐">♪</div>
+
+<!-- 制作者署名 -->
+<div class="signature" aria-label="制作者署名">
+  <span class="signature-line"></span>
+  <span class="signature-text">
+    <span class="signature-prefix">制作于</span>
+    <span class="signature-char">梓</span>
+    <span class="signature-stamp" aria-hidden="true"></span>
+  </span>
+  <span class="signature-line"></span>
+</div>
+
+<!-- 密码锁 -->
+<div class="scene active" id="scene-lock">
+  <h1 class="lock-title">请输入密码</h1>
+  <div class="lock-dots" id="lock-dots"></div>
+  <div class="lock-keypad" id="lock-keypad"></div>
+</div>
+
+<!-- 封面 -->
+<div class="scene cover" id="scene-cover">
+  <div class="cover-bouquet" id="cover-bouquet"></div>
+  <div class="cover-line">致最亲爱的妈妈</div>
+  <h1 class="cover-title">母亲节快乐</h1>
+  <div class="cover-sub">HAPPY MOTHER'S DAY</div>
+  <button class="btn-open" id="btn-open">轻触开启</button>
+</div>
+
+<!-- 游戏场景 -->
+<div class="scene" id="scene-game">
+  <div class="game-header">
+    <div class="game-hint">轻触每一朵花,听我说</div>
+    <div class="progress" id="progress"></div>
+  </div>
+  <div class="flower-field" id="flower-field"></div>
+</div>
+
+<!-- 萤火引路者 (全局层,可飞入浮层) -->
+<canvas id="firefly-canvas"></canvas>
+<div class="firefly" id="firefly" style="display:none">
+  <svg viewBox="-10 -10 20 20" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="ff-core" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+        <stop offset="40%" stop-color="#fff0f6" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="#ffb8d8" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <circle cx="0" cy="0" r="8" fill="url(#ff-core)"/>
+    <g>
+      <ellipse cx="0" cy="-2.8" rx="1.4" ry="1.8" fill="rgba(255,255,255,0.95)"/>
+      <ellipse cx="2.7" cy="-0.9" rx="1.4" ry="1.8" fill="rgba(255,255,255,0.95)" transform="rotate(72 2.7 -0.9)"/>
+      <ellipse cx="1.65" cy="2.25" rx="1.4" ry="1.8" fill="rgba(255,255,255,0.95)" transform="rotate(144 1.65 2.25)"/>
+      <ellipse cx="-1.65" cy="2.25" rx="1.4" ry="1.8" fill="rgba(255,255,255,0.95)" transform="rotate(216 -1.65 2.25)"/>
+      <ellipse cx="-2.7" cy="-0.9" rx="1.4" ry="1.8" fill="rgba(255,255,255,0.95)" transform="rotate(288 -2.7 -0.9)"/>
+      <circle cx="0" cy="0" r="0.9" fill="#ffd99a"/>
+    </g>
+  </svg>
+</div>
+
+<!-- 阅读浮层 -->
+<div class="reader" id="reader">
+  <div class="reader-inner" id="reader-inner"></div>
+  <button class="reader-next" id="reader-next">下一朵</button>
+</div>
+
+<!-- 结尾 -->
+<div class="scene ending" id="scene-ending">
+  <div class="bouquet-wrap" id="bouquet-wrap"></div>
+  <div class="ending-lines">
+    <div class="ending-main">妈妈，我爱你</div>
+    <div class="ending-sub">愿你以后少一点操心，多一点开心。</div>
+  </div>
+  <div class="ending-sig">————爱你的梓（瑭艾）</div>
+  <button class="btn-replay" id="btn-replay">再看一遍</button>
+</div>
+
+<script>
+// ================================================================
+// 密码锁 (妈妈的生日 YYYYMMDD)
+// ================================================================
+const LOCK_PASSWORD = '20260510';
+const LOCK_LENGTH = LOCK_PASSWORD.length;
+
+const lockDots = document.getElementById('lock-dots');
+const lockKeypad = document.getElementById('lock-keypad');
+const lockScene = document.getElementById('scene-lock');
+let lockInput = '';
+
+// 生成小圆点
+function renderLockDots() {
+  lockDots.innerHTML = '';
+  for (let i = 0; i < LOCK_LENGTH; i++) {
+    const d = document.createElement('div');
+    d.className = 'lock-dot' + (i < lockInput.length ? ' filled' : '');
+    lockDots.appendChild(d);
+  }
+}
+renderLockDots();
+
+// 键盘布局: 1 2 3 / 4 5 6 / 7 8 9 / 清除 0 删除
+const keys = [
+  { v: '1' }, { v: '2' }, { v: '3' },
+  { v: '4' }, { v: '5' }, { v: '6' },
+  { v: '7' }, { v: '8' }, { v: '9' },
+  { v: '清除', action: 'clear' }, { v: '0' }, { v: '删除', action: 'back' }
+];
+keys.forEach(k => {
+  const b = document.createElement('button');
+  b.className = 'lock-key' + (k.action ? ' action' : '');
+  b.textContent = k.v;
+  b.dataset.value = k.v;
+  if (k.action) b.dataset.action = k.action;
+  b.addEventListener('click', onKey);
+  lockKeypad.appendChild(b);
+});
+
+function onKey(e) {
+  const btn = e.currentTarget;
+  const action = btn.dataset.action;
+  if (navigator.vibrate) navigator.vibrate(10);
+
+  if (action === 'clear') {
+    lockInput = '';
+  } else if (action === 'back') {
+    lockInput = lockInput.slice(0, -1);
+  } else if (lockInput.length < LOCK_LENGTH) {
+    lockInput += btn.dataset.value;
+  }
+  renderLockDots();
+
+  if (lockInput.length === LOCK_LENGTH) {
+    // 延迟一帧让最后一个点先亮
+    setTimeout(verifyLock, 350);
+  }
+}
+
+function verifyLock() {
+  if (lockInput === LOCK_PASSWORD) {
+    // 成功:所有点变金色 + 扩散光晕 + 2 秒后进入封面
+    lockDots.querySelectorAll('.lock-dot').forEach((d, i) => {
+      setTimeout(() => {
+        d.style.background = '#ffd99a';
+        d.style.borderColor = '#ffd99a';
+        d.style.boxShadow = '0 0 20px rgba(255, 220, 160, 0.9)';
+        d.style.transform = 'scale(1.3)';
+      }, i * 80);
+    });
+    // 撒一些花瓣
+    setTimeout(() => {
+      const rect = lockDots.getBoundingClientRect();
+      burstPetals(rect.left + rect.width / 2, rect.top + rect.height / 2, 18);
+    }, 600);
+    setTimeout(() => {
+      lockScene.classList.remove('active');
+      setTimeout(() => {
+        document.getElementById('scene-cover').classList.add('active');
+      }, 700);
+    }, 1800);
+  } else {
+    // 错误:抖动,不给任何提示
+    lockDots.classList.add('lock-wrong');
+    if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+
+    setTimeout(() => {
+      lockDots.classList.remove('lock-wrong');
+      lockInput = '';
+      renderLockDots();
+    }, 700);
+  }
+}
+
+// ================================================================
+// 小作文 —— 5 幕,17 句 (直接改文字即可)
+// ================================================================
+const ACTS = [
+  { // 第 1 幕
+    lines: [
+      "妈妈，母亲节快乐。",
+      "写这些话的时候，我其实想了很久。因为越想认真说，就越觉得以前很多话都没有好好说出口。",
+      "我最想先跟你说一句：妈妈，对不起，也谢谢你。",
+      "对不起以前总是让你操心，也谢谢你一直都没有放开我的手。"
+    ]
+  },
+  { // 第 2 幕
+    lines: [
+      "我一直记得小时候有一次我生病了，下着雨，是你背着我去医院。雨打在身上，路也不好走，可你还是一步一步把我背过去。",
+      "那时候的我可能还不太懂，只知道趴在你背上很安心。现在再想起来，才明白那一路有多重，也有多辛苦。",
+      "这些年，好像一直都是你照顾我更多。只要我说想吃什么，你听完就会记在心里，然后想办法带我去吃、给我买、让我开心。"
+    ]
+  },
+  { // 第 3 幕
+    lines: [
+      "可是我以前也总是不懂事，和你吵过很多次架，说过让你难过的话，也有很多时候没有体谅你的辛苦。",
+      "但你还是一如既往地对我好。吵完架以后，你还是会关心我有没有吃饭，还是会担心我过得好不好。",
+      "妈妈，你总是这样，把委屈放在心里，把爱放在行动里。你不一定说很多漂亮的话，可我知道，你一直都在爱我。"
+    ]
+  },
+  { // 第 4 幕
+    lines: [
+      "现在我出来了，也在慢慢学着靠自己生活，学着工作，学着把日子过好。",
+      "我知道我还不够成熟，也还有很多地方做得不好，但我会好好努力，认真工作，认真生活，不再让你一直替我担心。",
+      "我希望以后你想到我的时候，可以少一点操心，多一点放心。你不用再总是把我放在最前面，也可以多为自己想一想。"
+    ]
+  },
+  { // 第 5 幕
+    lines: [
+      "妈妈，我真的希望你开心。不是为了谁开心，也不是因为把所有事情都做好了才开心，而是因为你本来就值得轻松一点、幸福一点。",
+      "你已经为我付出了很多很多，多到我现在才慢慢明白。以后换我努力一点，懂事一点，慢慢成为能让你安心的人。",
+      "如果有些爱我以前没有好好说，那今天我想认真告诉你：妈妈，我爱你。谢谢你一直照顾我，也谢谢你一直爱我。"
+    ]
+  }
+];
+
+// 结尾画面的两行文字在 HTML 里,不需要在这里改
+// ================================================================
+
+// ================================================================
+// 星空背景 —— 多层视差
+// ================================================================
+const starCanvas = document.getElementById('starfield');
+const starCtx = starCanvas.getContext('2d');
+const nebulaCanvas = document.getElementById('nebula');
+const nebulaCtx = nebulaCanvas.getContext('2d');
+let W = 0, H = 0;
+let stars = [], bigStars = [], shooting = [];
+
+function resizeAll() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  [starCanvas, nebulaCanvas].forEach(c => {
+    c.width = W * dpr; c.height = H * dpr;
+    c.style.width = W + 'px'; c.style.height = H + 'px';
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  });
+  initStars();
+  drawNebula();
+}
+
+function initStars() {
+  stars = [];
+  bigStars = [];
+  const density = (W * H) / 2400;
+  // 近景小星
+  for (let i = 0; i < density; i++) {
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 0.9 + 0.15,
+      a: Math.random() * 0.6 + 0.3,
+      p: Math.random() * Math.PI * 2,
+      s: Math.random() * 0.02 + 0.006,
+      hue: Math.random() < 0.12 ? 335 : (Math.random() < 0.35 ? 260 : 215),
+      z: 0.3 + Math.random() * 0.7
+    });
+  }
+  // 中景大星
+  for (let i = 0; i < density * 0.08; i++) {
+    bigStars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.6 + 1.3,
+      a: Math.random() * 0.4 + 0.5,
+      p: Math.random() * Math.PI * 2,
+      s: Math.random() * 0.02 + 0.01,
+      hue: Math.random() < 0.3 ? 335 : (Math.random() < 0.6 ? 220 : 40)
+    });
+  }
+  // 银河带
+  for (let i = 0; i < density * 0.5; i++) {
+    const t = Math.random();
+    const cy = (0.35 + t * 0.3) * H;
+    const yOffset = (Math.random() - 0.5) * H * 0.22;
+    stars.push({
+      x: t * W,
+      y: cy + yOffset,
+      r: Math.random() * 0.6 + 0.1,
+      a: Math.random() * 0.45 + 0.15,
+      p: Math.random() * Math.PI * 2,
+      s: Math.random() * 0.01 + 0.003,
+      hue: 240,
+      z: 0.2 + Math.random() * 0.4
+    });
+  }
+}
+
+// 画星云（一次性绘制，缓慢漂移用CSS transform）
+function drawNebula() {
+  nebulaCtx.clearRect(0, 0, W, H);
+  // 底色渐变
+  const bg = nebulaCtx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#050416');
+  bg.addColorStop(0.5, '#0a0728');
+  bg.addColorStop(1, '#1a0e2e');
+  nebulaCtx.fillStyle = bg;
+  nebulaCtx.fillRect(0, 0, W, H);
+
+  // 星云团块
+  const blobs = [
+    { x: W * 0.2, y: H * 0.25, r: W * 0.45, c: 'rgba(120, 85, 200, 0.32)' },
+    { x: W * 0.85, y: H * 0.3, r: W * 0.4, c: 'rgba(200, 110, 170, 0.22)' },
+    { x: W * 0.5, y: H * 0.75, r: W * 0.55, c: 'rgba(90, 70, 160, 0.28)' },
+    { x: W * 0.15, y: H * 0.8, r: W * 0.35, c: 'rgba(180, 130, 200, 0.18)' },
+    { x: W * 0.7, y: H * 0.55, r: W * 0.3, c: 'rgba(100, 80, 180, 0.18)' }
+  ];
+  nebulaCtx.globalCompositeOperation = 'screen';
+  for (const b of blobs) {
+    const g = nebulaCtx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+    g.addColorStop(0, b.c);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    nebulaCtx.fillStyle = g;
+    nebulaCtx.fillRect(0, 0, W, H);
+  }
+  nebulaCtx.globalCompositeOperation = 'source-over';
+
+  // 银河亮带
+  const band = nebulaCtx.createLinearGradient(0, H * 0.35, 0, H * 0.65);
+  band.addColorStop(0, 'rgba(180, 160, 220, 0)');
+  band.addColorStop(0.5, 'rgba(200, 180, 230, 0.08)');
+  band.addColorStop(1, 'rgba(180, 160, 220, 0)');
+  nebulaCtx.fillStyle = band;
+  nebulaCtx.fillRect(0, H * 0.35, W, H * 0.3);
+}
+
+function spawnShooting() {
+  if (Math.random() < 0.003 && shooting.length < 2) {
+    const leftToRight = Math.random() > 0.5;
+    shooting.push({
+      x: leftToRight ? -20 : W + 20,
+      y: Math.random() * H * 0.5,
+      vx: (leftToRight ? 1 : -1) * (5 + Math.random() * 3),
+      vy: 2 + Math.random() * 2,
+      life: 1,
+      trail: []
+    });
+  }
+}
+
+let tick = 0;
+let parallaxX = 0, parallaxY = 0;
+function loop() {
+  tick++;
+  starCtx.clearRect(0, 0, W, H);
+
+  // 小星（有视差）
+  for (const s of stars) {
+    const a = s.a * (0.55 + 0.45 * Math.sin(tick * s.s + s.p));
+    const px = s.x + parallaxX * s.z * 0.3;
+    const py = s.y + parallaxY * s.z * 0.3;
+    starCtx.beginPath();
+    starCtx.arc(px, py, s.r, 0, Math.PI * 2);
+    starCtx.fillStyle = `hsla(${s.hue}, 80%, 92%, ${a})`;
+    starCtx.fill();
+  }
+  // 大星 + 十字光晕
+  for (const s of bigStars) {
+    const a = s.a * (0.55 + 0.45 * Math.sin(tick * s.s + s.p));
+    const px = s.x + parallaxX * 0.6;
+    const py = s.y + parallaxY * 0.6;
+    // 光晕
+    const g = starCtx.createRadialGradient(px, py, 0, px, py, s.r * 6);
+    g.addColorStop(0, `hsla(${s.hue}, 85%, 92%, ${a * 0.5})`);
+    g.addColorStop(0.4, `hsla(${s.hue}, 85%, 92%, ${a * 0.12})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    starCtx.fillStyle = g;
+    starCtx.beginPath();
+    starCtx.arc(px, py, s.r * 6, 0, Math.PI * 2);
+    starCtx.fill();
+    // 核心
+    starCtx.beginPath();
+    starCtx.arc(px, py, s.r, 0, Math.PI * 2);
+    starCtx.fillStyle = `hsla(${s.hue}, 90%, 96%, ${a})`;
+    starCtx.fill();
+    // 十字星芒
+    if (s.r > 2) {
+      starCtx.save();
+      starCtx.globalAlpha = a * 0.65;
+      starCtx.strokeStyle = `hsla(${s.hue}, 85%, 95%, ${a})`;
+      starCtx.lineWidth = 0.6;
+      starCtx.beginPath();
+      starCtx.moveTo(px - s.r * 4, py); starCtx.lineTo(px + s.r * 4, py);
+      starCtx.moveTo(px, py - s.r * 4); starCtx.lineTo(px, py + s.r * 4);
+      starCtx.stroke();
+      starCtx.restore();
+    }
+  }
+
+  // 流星
+  spawnShooting();
+  for (let i = shooting.length - 1; i >= 0; i--) {
+    const sh = shooting[i];
+    sh.trail.push({ x: sh.x, y: sh.y });
+    if (sh.trail.length > 14) sh.trail.shift();
+    sh.x += sh.vx; sh.y += sh.vy;
+    sh.life -= 0.01;
+    for (let j = 0; j < sh.trail.length; j++) {
+      const p = sh.trail[j];
+      const alpha = (j / sh.trail.length) * sh.life * 0.95;
+      starCtx.beginPath();
+      starCtx.arc(p.x, p.y, 1.8 * (j / sh.trail.length + 0.2), 0, Math.PI * 2);
+      starCtx.fillStyle = `rgba(255, 230, 245, ${alpha})`;
+      starCtx.fill();
+    }
+    if (sh.life <= 0 || sh.x < -40 || sh.x > W + 40 || sh.y > H + 40) shooting.splice(i, 1);
+  }
+
+  requestAnimationFrame(loop);
+}
+resizeAll();
+loop();
+window.addEventListener('resize', resizeAll);
+
+// ================================================================
+// SVG 花朵生成
+// ================================================================
+
+// 满天星单枝 —— 多朵小白花错落在细茎上
+function babysBreath(seed) {
+  // 随机一点点让每朵都不一样
+  const rng = mulberry(seed);
+  const blooms = [];
+  // 主茎 + 分枝 + 花
+  const clusters = [];
+  for (let i = 0; i < 7; i++) {
+    const ang = rng() * Math.PI * 2;
+    const dist = 20 + rng() * 25;
+    const x = Math.cos(ang) * dist;
+    const y = Math.sin(ang) * dist;
+    const scale = 0.55 + rng() * 0.55;
+    clusters.push({ x, y, scale, rot: rng() * 360 });
+  }
+  // 中心再密集一点
+  for (let i = 0; i < 5; i++) {
+    const ang = rng() * Math.PI * 2;
+    const dist = rng() * 15;
+    const x = Math.cos(ang) * dist;
+    const y = Math.sin(ang) * dist;
+    const scale = 0.45 + rng() * 0.4;
+    clusters.push({ x, y, scale, rot: rng() * 360 });
+  }
+
+  // 花茎 (细浅绿曲线,不抢视觉)
+  const stems = [];
+  for (const c of clusters) {
+    const bendX = c.x * 0.5 + (rng() - 0.5) * 8;
+    const bendY = c.y * 0.5 + 15;
+    stems.push(`M0,40 Q${bendX.toFixed(1)},${bendY.toFixed(1)} ${c.x.toFixed(1)},${c.y.toFixed(1)}`);
+  }
+
+  const flowerMarkup = clusters.map(c => `
+    <g transform="translate(${c.x.toFixed(1)},${c.y.toFixed(1)}) scale(${c.scale.toFixed(2)}) rotate(${c.rot.toFixed(1)})">
+      <g>
+        <ellipse cx="0" cy="-4.5" rx="2.6" ry="3.4" fill="url(#bb-petal)"/>
+        <ellipse cx="4.3" cy="-1.4" rx="2.6" ry="3.4" fill="url(#bb-petal)" transform="rotate(72 4.3 -1.4)"/>
+        <ellipse cx="2.65" cy="3.65" rx="2.6" ry="3.4" fill="url(#bb-petal)" transform="rotate(144 2.65 3.65)"/>
+        <ellipse cx="-2.65" cy="3.65" rx="2.6" ry="3.4" fill="url(#bb-petal)" transform="rotate(216 -2.65 3.65)"/>
+        <ellipse cx="-4.3" cy="-1.4" rx="2.6" ry="3.4" fill="url(#bb-petal)" transform="rotate(288 -4.3 -1.4)"/>
+        <circle cx="0" cy="0" r="1.4" fill="#ffe0a0"/>
+        <circle cx="0" cy="0" r="0.6" fill="#ffb870"/>
+      </g>
+    </g>`).join('');
+
+  return `
+<svg class="flower-svg" viewBox="-60 -60 120 120" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bb-petal" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="70%" stop-color="#fff5fa" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#ffd8ec" stop-opacity="0.9"/>
+    </radialGradient>
+    <radialGradient id="bb-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe8f2" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#ffb8d8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="0" cy="0" r="50" fill="url(#bb-halo)"/>
+  <g stroke="#7a9470" stroke-width="0.7" fill="none" opacity="0.5" stroke-linecap="round">
+    ${stems.map(s => `<path d="${s}"/>`).join('')}
+  </g>
+  ${flowerMarkup}
+</svg>`;
+}
+
+// 简易 seeded RNG
+function mulberry(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = a;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// 康乃馨 —— 多层褶皱花瓣路径
+function carnationPath(radius, ruffle, freq, offset) {
+  const pts = 72;
+  let d = '';
+  for (let i = 0; i <= pts; i++) {
+    const ang = (i / pts) * Math.PI * 2 + offset;
+    const r = radius
+      + Math.sin(ang * freq) * ruffle
+      + Math.sin(ang * (freq * 1.7) + 1.2) * (ruffle * 0.4)
+      + Math.sin(ang * 3) * (ruffle * 0.25);
+    const x = Math.cos(ang) * r;
+    const y = Math.sin(ang) * r;
+    d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ',' + y.toFixed(2);
+  }
+  return d + 'Z';
+}
+
+function carnation(size, palette) {
+  palette = palette || ['#fff0f6', '#ffd4e6', '#ffb5d1', '#ff93ba', '#ff6fa0', '#e04a82'];
+  const id = 'c' + Math.floor(Math.random() * 1e9);
+  return `
+<svg viewBox="-60 -60 120 120" xmlns="http://www.w3.org/2000/svg" style="width:${size}px;height:${size}px">
+  <defs>
+    <radialGradient id="${id}-g1" cx="50%" cy="50%" r="60%">
+      <stop offset="0%"  stop-color="${palette[0]}"/>
+      <stop offset="100%" stop-color="${palette[2]}"/>
+    </radialGradient>
+    <radialGradient id="${id}-g2" cx="50%" cy="50%" r="55%">
+      <stop offset="0%"  stop-color="${palette[1]}"/>
+      <stop offset="100%" stop-color="${palette[3]}"/>
+    </radialGradient>
+    <radialGradient id="${id}-g3" cx="50%" cy="50%" r="55%">
+      <stop offset="0%"  stop-color="${palette[2]}"/>
+      <stop offset="100%" stop-color="${palette[4]}"/>
+    </radialGradient>
+    <radialGradient id="${id}-core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%"  stop-color="${palette[4]}"/>
+      <stop offset="100%" stop-color="${palette[5]}"/>
+    </radialGradient>
+    <filter id="${id}-shadow">
+      <feGaussianBlur stdDeviation="1.2"/>
+    </filter>
+  </defs>
+  <g>
+    <path d="${carnationPath(46, 5.5, 9, 0)}" fill="url(#${id}-g1)" opacity="0.95"/>
+    <path d="${carnationPath(38, 5, 9, 0.4)}" fill="url(#${id}-g1)" transform="rotate(20)"/>
+    <path d="${carnationPath(31, 4.5, 9, 0.8)}" fill="url(#${id}-g2)" transform="rotate(40)"/>
+    <path d="${carnationPath(24, 4, 9, 1.2)}" fill="url(#${id}-g2)" transform="rotate(60)"/>
+    <path d="${carnationPath(18, 3.5, 10, 1.6)}" fill="url(#${id}-g3)" transform="rotate(80)"/>
+    <path d="${carnationPath(12, 3, 11, 2.0)}" fill="url(#${id}-g3)" transform="rotate(100)"/>
+    <path d="${carnationPath(7, 2.5, 12, 2.4)}" fill="url(#${id}-core)" transform="rotate(120)"/>
+    <circle r="3" fill="${palette[5]}" opacity="0.8"/>
+  </g>
+</svg>`;
+}
+
+// 花束（封面 + 结尾两个尺寸）
+function bouquetSVG() {
+  return `
+<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%">
+  <defs>
+    <radialGradient id="bq-glow" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#ffeaf5" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#ffb8d8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bq-ribbon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ead4ea"/>
+      <stop offset="50%" stop-color="#d8b4d8"/>
+      <stop offset="100%" stop-color="#b88fb4"/>
+    </linearGradient>
+    <linearGradient id="bq-stem" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#86a37a"/>
+      <stop offset="100%" stop-color="#4d6944"/>
+    </linearGradient>
+    <radialGradient id="bb-p2" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#fff5fa"/>
+      <stop offset="100%" stop-color="#ffd8ec"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="200" cy="155" r="165" fill="url(#bq-glow)"/>
+
+  <!-- 后层满天星 -->
+  <g>
+    ${[
+      [85, 80, 0.7], [315, 90, 0.65], [150, 55, 0.55], [260, 50, 0.6],
+      [65, 145, 0.7], [335, 160, 0.65], [205, 35, 0.55], [100, 210, 0.6],
+      [300, 215, 0.65], [185, 230, 0.5], [235, 30, 0.5], [45, 195, 0.55], [360, 210, 0.5]
+    ].map(([x, y, s]) => babysBreathMini(x, y, s, 'bb-p2')).join('')}
+  </g>
+
+  <!-- 康乃馨主体 -->
+  ${carnationGroupSVG(200, 135, 1.0, ['#fff0f6', '#ffd4e6', '#ffb5d1', '#ff93ba', '#ff6fa0', '#e04a82'])}
+  ${carnationGroupSVG(138, 175, 0.78, ['#ffe4f0', '#ffc2dc', '#ff9ec0', '#ff7ca6', '#ff5b8e', '#d83d76'])}
+  ${carnationGroupSVG(270, 170, 0.82, ['#ffece0', '#ffccb4', '#ffab8a', '#ff896a', '#ff6748', '#d84832'])}
+  ${carnationGroupSVG(175, 108, 0.55, ['#fff0f6', '#ffd4e6', '#ffb5d1', '#ff93ba', '#ff6fa0', '#e04a82'])}
+  ${carnationGroupSVG(238, 102, 0.5, ['#ffece0', '#ffccb4', '#ffab8a', '#ff896a', '#ff6748', '#d84832'])}
+
+  <!-- 前层满天星 -->
+  <g>
+    ${[
+      [120, 140, 0.55], [280, 135, 0.6], [168, 195, 0.55], [228, 198, 0.5],
+      [198, 85, 0.5], [148, 222, 0.45], [258, 220, 0.48], [115, 180, 0.4],
+      [292, 180, 0.45], [170, 130, 0.4], [225, 135, 0.4]
+    ].map(([x, y, s]) => babysBreathMini(x, y, s, 'bb-p2')).join('')}
+  </g>
+
+  <!-- 花茎 -->
+  <g stroke="url(#bq-stem)" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.9">
+    <path d="M200,245 Q190,280 195,335"/>
+    <path d="M200,245 Q213,282 208,335"/>
+    <path d="M200,245 Q170,285 178,335"/>
+    <path d="M200,245 Q230,285 222,335"/>
+    <path d="M200,245 Q200,295 200,335"/>
+    <path d="M200,245 Q158,290 168,335" opacity="0.7"/>
+    <path d="M200,245 Q242,290 232,335" opacity="0.7"/>
+  </g>
+
+  <!-- 叶子 -->
+  <g fill="#7a9470" opacity="0.75">
+    <path d="M175,285 Q155,280 145,295 Q160,300 175,295 Z"/>
+    <path d="M225,285 Q245,280 255,295 Q240,300 225,295 Z"/>
+  </g>
+
+  <!-- 绑带主体 -->
+  <g>
+    <rect x="168" y="298" width="64" height="34" rx="5" fill="url(#bq-ribbon)"/>
+    <rect x="168" y="298" width="64" height="34" rx="5" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.8"/>
+    <line x1="200" y1="298" x2="200" y2="332" stroke="rgba(255,255,255,0.25)" stroke-width="0.5"/>
+  </g>
+
+  <!-- 蝴蝶结 -->
+  <g transform="translate(200,320)">
+    <path d="M0,-2 Q-30,-15 -36,6 Q-30,22 0,10 Z" fill="url(#bq-ribbon)"/>
+    <path d="M0,-2 Q30,-15 36,6 Q30,22 0,10 Z" fill="url(#bq-ribbon)"/>
+    <path d="M-18,-7 Q-15,2 -18,10" stroke="rgba(0,0,0,0.15)" stroke-width="0.8" fill="none"/>
+    <path d="M18,-7 Q15,2 18,10" stroke="rgba(0,0,0,0.15)" stroke-width="0.8" fill="none"/>
+    <ellipse rx="5" ry="6" fill="#b890b0"/>
+    <path d="M-4,8 L-12,40" stroke="url(#bq-ribbon)" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M4,8 L12,40" stroke="url(#bq-ribbon)" stroke-width="6" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>`;
+}
+
+function babysBreathMini(cx, cy, scale, petalGradId) {
+  return `
+  <g transform="translate(${cx},${cy}) scale(${scale})">
+    <ellipse cx="0" cy="-4.5" rx="2.6" ry="3.4" fill="url(#${petalGradId})"/>
+    <ellipse cx="4.3" cy="-1.4" rx="2.6" ry="3.4" fill="url(#${petalGradId})" transform="rotate(72 4.3 -1.4)"/>
+    <ellipse cx="2.65" cy="3.65" rx="2.6" ry="3.4" fill="url(#${petalGradId})" transform="rotate(144 2.65 3.65)"/>
+    <ellipse cx="-2.65" cy="3.65" rx="2.6" ry="3.4" fill="url(#${petalGradId})" transform="rotate(216 -2.65 3.65)"/>
+    <ellipse cx="-4.3" cy="-1.4" rx="2.6" ry="3.4" fill="url(#${petalGradId})" transform="rotate(288 -4.3 -1.4)"/>
+    <circle cx="0" cy="0" r="1.4" fill="#ffe0a0"/>
+  </g>`;
+}
+
+function carnationGroupSVG(cx, cy, scale, palette) {
+  const id = 'cg' + Math.floor(Math.random() * 1e9);
+  return `
+  <g transform="translate(${cx},${cy}) scale(${scale})">
+    <defs>
+      <radialGradient id="${id}-g1" cx="50%" cy="50%" r="60%">
+        <stop offset="0%" stop-color="${palette[0]}"/>
+        <stop offset="100%" stop-color="${palette[2]}"/>
+      </radialGradient>
+      <radialGradient id="${id}-g2" cx="50%" cy="50%" r="55%">
+        <stop offset="0%" stop-color="${palette[1]}"/>
+        <stop offset="100%" stop-color="${palette[3]}"/>
+      </radialGradient>
+      <radialGradient id="${id}-g3" cx="50%" cy="50%" r="55%">
+        <stop offset="0%" stop-color="${palette[2]}"/>
+        <stop offset="100%" stop-color="${palette[4]}"/>
+      </radialGradient>
+      <radialGradient id="${id}-core" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="${palette[4]}"/>
+        <stop offset="100%" stop-color="${palette[5]}"/>
+      </radialGradient>
+    </defs>
+    <path d="${carnationPath(46, 5.5, 9, 0)}" fill="url(#${id}-g1)" opacity="0.95"/>
+    <path d="${carnationPath(38, 5, 9, 0.4)}" fill="url(#${id}-g1)" transform="rotate(20)"/>
+    <path d="${carnationPath(31, 4.5, 9, 0.8)}" fill="url(#${id}-g2)" transform="rotate(40)"/>
+    <path d="${carnationPath(24, 4, 9, 1.2)}" fill="url(#${id}-g2)" transform="rotate(60)"/>
+    <path d="${carnationPath(18, 3.5, 10, 1.6)}" fill="url(#${id}-g3)" transform="rotate(80)"/>
+    <path d="${carnationPath(12, 3, 11, 2.0)}" fill="url(#${id}-g3)" transform="rotate(100)"/>
+    <path d="${carnationPath(7, 2.5, 12, 2.4)}" fill="url(#${id}-core)" transform="rotate(120)"/>
+    <circle r="3" fill="${palette[5]}" opacity="0.8"/>
+  </g>`;
+}
+
+// ================================================================
+// 初始化封面花束
+// ================================================================
+document.getElementById('cover-bouquet').innerHTML = bouquetSVG();
+
+// ================================================================
+// 游戏场景 —— 5 朵花
+// ================================================================
+const FLOWER_POSITIONS = [
+  { x: 28, y: 35 },
+  { x: 72, y: 30 },
+  { x: 50, y: 52 },
+  { x: 22, y: 68 },
+  { x: 76, y: 72 }
+];
+
+const flowerField = document.getElementById('flower-field');
+const progressEl = document.getElementById('progress');
+let currentAct = -1;
+let collectedActs = new Set();
+const starPositionsCollected = []; // 记录收集时花朵位置,用于结尾画心
+
+function buildGameScene() {
+  flowerField.innerHTML = '';
+  progressEl.innerHTML = '';
+  collectedActs.clear();
+  starPositionsCollected.length = 0;
+  currentAct = -1;
+
+  for (let i = 0; i < ACTS.length; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'progress-dot';
+    dot.id = 'dot-' + i;
+    progressEl.appendChild(dot);
+
+    const pos = FLOWER_POSITIONS[i];
+    const f = document.createElement('div');
+    f.className = 'flower-item';
+    f.style.left = pos.x + '%';
+    f.style.top = pos.y + '%';
+    f.style.animationDelay = (Math.random() * 2) + 's';
+    f.innerHTML = babysBreath(i * 1000 + 42);
+    const scale = 0.85 + Math.random() * 0.3;
+    f.style.width = (110 * scale) + 'px';
+    f.style.height = (110 * scale) + 'px';
+    f.dataset.idx = i;
+    f.addEventListener('click', onFlowerTap);
+    flowerField.appendChild(f);
+  }
+
+  // 激活第一朵
+  setTimeout(() => activateFlower(0), 800);
+}
+
+function activateFlower(idx) {
+  if (idx >= ACTS.length) {
+    hideFirefly();
+    return;
+  }
+  const f = flowerField.querySelector(`.flower-item[data-idx="${idx}"]`);
+  if (f) {
+    f.classList.add('active');
+  }
+  // 让萤火花飞到这朵
+  fireflyTarget = idx;
+}
+
+function onFlowerTap(e) {
+  const el = e.currentTarget;
+  const idx = parseInt(el.dataset.idx);
+  if (collectedActs.has(idx)) return;
+  if (!el.classList.contains('active')) return;
+
+  if (navigator.vibrate) navigator.vibrate(18);
+
+  el.classList.remove('active');
+  el.classList.add('collected');
+  collectedActs.add(idx);
+  document.getElementById('dot-' + idx).classList.add('collected');
+
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  starPositionsCollected.push({ x: cx, y: cy });
+  burstPetals(cx, cy, 14);
+
+  currentAct = idx;
+  setTimeout(() => openReader(idx), 500);
+}
+
+// ================================================================
+// 萤火花 —— 引路者 (围绕中心做稳定椭圆轨迹)
+// ================================================================
+const firefly = document.getElementById('firefly');
+const fireflyCanvas = document.getElementById('firefly-canvas');
+const fireflyCtx = fireflyCanvas.getContext('2d');
+let fireflyX = 0, fireflyY = 0;
+// 目标: 数字=花朵idx, 'reading-line'=当前在读行, 'button'=按钮, -1=空闲中央, -2=消失
+let fireflyTarget = 0;
+let fireflyTrail = [];
+let fireflyRunning = false;
+let fireflyT = 0;            // 全局时间(帧)
+// 中心点(目标逻辑位置),萤火绕它画椭圆
+let centerX = 0, centerY = 0;
+let targetCenterX = 0, targetCenterY = 0;
+// 椭圆轨道参数(会随目标切换而平滑过渡)
+let orbitRx = 60, orbitRy = 40;
+let targetOrbitRx = 60, targetOrbitRy = 40;
+
+function resizeFireflyCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  fireflyCanvas.width = window.innerWidth * dpr;
+  fireflyCanvas.height = window.innerHeight * dpr;
+  fireflyCanvas.style.width = window.innerWidth + 'px';
+  fireflyCanvas.style.height = window.innerHeight + 'px';
+  fireflyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function startFirefly() {
+  resizeFireflyCanvas();
+  // 从屏幕顶部中央飞入
+  centerX = window.innerWidth / 2;
+  centerY = window.innerHeight / 2;
+  targetCenterX = centerX;
+  targetCenterY = centerY;
+  fireflyX = window.innerWidth / 2;
+  fireflyY = -60;
+  fireflyTrail = [];
+  fireflyTarget = 0;
+  firefly.style.opacity = '1';
+  firefly.style.display = 'block';
+  if (!fireflyRunning) {
+    fireflyRunning = true;
+    requestAnimationFrame(fireflyLoop);
+  }
+}
+
+function hideFirefly() {
+  firefly.style.opacity = '0';
+  fireflyTarget = -2;
+  setTimeout(() => {
+    if (fireflyTrail.length === 0) firefly.style.display = 'none';
+  }, 1200);
+}
+
+// 阅读模式锚点 —— 当前正在读的"行"(不是字),更稳
+let readingLineEl = null;
+let readingButtonMode = false;
+
+function computeTarget() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  if (fireflyTarget === 'reading-line') {
+    // 跟随当前行中心
+    if (readingButtonMode && readerNext) {
+      const r = readerNext.getBoundingClientRect();
+      if (r.width > 0) {
+        return {
+          cx: r.left + r.width / 2,
+          cy: r.top + r.height / 2 - 30,
+          rx: 40, ry: 22
+        };
+      }
+    }
+    if (readingLineEl) {
+      const r = readingLineEl.getBoundingClientRect();
+      if (r.width > 0) {
+        return {
+          cx: r.left + r.width / 2,
+          cy: r.top + r.height / 2,
+          rx: Math.min(r.width * 0.45, 120),
+          ry: Math.max(r.height * 0.8, 30)
+        };
+      }
+    }
+    // 默认:阅读浮层中心
+    return { cx: w / 2, cy: h / 2, rx: 80, ry: 50 };
+  }
+
+  if (typeof fireflyTarget === 'number' && fireflyTarget >= 0 && fireflyTarget < ACTS.length) {
+    const pos = FLOWER_POSITIONS[fireflyTarget];
+    return {
+      cx: pos.x / 100 * w,
+      cy: pos.y / 100 * h,
+      rx: 55, ry: 35
+    };
+  }
+
+  if (fireflyTarget === -1) {
+    return { cx: w / 2, cy: h / 2, rx: 100, ry: 60 };
+  }
+
+  // -2: 向上离场,轨迹收缩
+  return { cx: fireflyX, cy: fireflyY - 3, rx: 10, ry: 10 };
+}
+
+// 缓动函数(平滑的非线性):在 [0,1] 上返回 easeOutCubic
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+function fireflyLoop() {
+  if (!fireflyRunning) return;
+  fireflyT++;
+
+  const tgt = computeTarget();
+  targetCenterX = tgt.cx;
+  targetCenterY = tgt.cy;
+  targetOrbitRx = tgt.rx;
+  targetOrbitRy = tgt.ry;
+
+  // 中心点平滑靠近目标中心(指数衰减,非线性)
+  const lerpC = fireflyTarget === 'reading-line' ? 0.035 : 0.028;
+  centerX += (targetCenterX - centerX) * lerpC;
+  centerY += (targetCenterY - centerY) * lerpC;
+  orbitRx += (targetOrbitRx - orbitRx) * 0.04;
+  orbitRy += (targetOrbitRy - orbitRy) * 0.04;
+
+  // 萤火绕中心画倾斜椭圆,用 sin/cos 驱动, 规律而丝滑
+  const angle = fireflyT * 0.028;           // 主公转(慢)
+  const wobble = Math.sin(fireflyT * 0.013) * 0.4;  // 小幅调制,轨迹不死板
+  const tilt = Math.sin(fireflyT * 0.009) * 0.3;   // 椭圆微旋
+
+  const orbX = Math.cos(angle + wobble) * orbitRx * Math.cos(tilt)
+             - Math.sin(angle + wobble) * orbitRy * Math.sin(tilt);
+  const orbY = Math.cos(angle + wobble) * orbitRx * Math.sin(tilt)
+             + Math.sin(angle + wobble) * orbitRy * Math.cos(tilt);
+
+  const desiredX = centerX + orbX;
+  const desiredY = centerY + orbY;
+
+  // 当前位置平滑到轨道点上(强 lerp,让它紧贴轨道)
+  const lerpP = 0.22;
+  fireflyX += (desiredX - fireflyX) * lerpP;
+  fireflyY += (desiredY - fireflyY) * lerpP;
+
+  firefly.style.left = fireflyX + 'px';
+  firefly.style.top = fireflyY + 'px';
+
+  // 记录轨迹
+  fireflyTrail.push({ x: fireflyX, y: fireflyY, life: 1 });
+  if (fireflyTrail.length > 90) fireflyTrail.shift();
+
+  fireflyCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  for (let i = 0; i < fireflyTrail.length; i++) {
+    const p = fireflyTrail[i];
+    p.life -= 0.012;
+    if (p.life <= 0) continue;
+    const t = i / fireflyTrail.length;
+    const eased = easeOutCubic(t);
+    const alpha = p.life * eased * 0.85;
+    const radius = 1.5 + eased * 3.2;
+
+    const g = fireflyCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 4);
+    g.addColorStop(0, `rgba(255, 230, 245, ${alpha * 0.55})`);
+    g.addColorStop(0.4, `rgba(255, 200, 230, ${alpha * 0.22})`);
+    g.addColorStop(1, 'rgba(255, 200, 230, 0)');
+    fireflyCtx.fillStyle = g;
+    fireflyCtx.beginPath();
+    fireflyCtx.arc(p.x, p.y, radius * 4, 0, Math.PI * 2);
+    fireflyCtx.fill();
+
+    fireflyCtx.beginPath();
+    fireflyCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    fireflyCtx.fillStyle = `rgba(255, 240, 250, ${alpha})`;
+    fireflyCtx.fill();
+  }
+  fireflyTrail = fireflyTrail.filter(p => p.life > 0);
+
+  requestAnimationFrame(fireflyLoop);
+}
+
+window.addEventListener('resize', () => {
+  if (fireflyRunning) resizeFireflyCanvas();
+});
+
+// ================================================================
+// 阅读浮层 —— 逐句浮现
+// ================================================================
+const reader = document.getElementById('reader');
+const readerInner = document.getElementById('reader-inner');
+const readerNext = document.getElementById('reader-next');
+let linesVisible = 0;
+let currentLines = [];
+
+function openReader(actIdx) {
+  const act = ACTS[actIdx];
+  currentLines = act.lines;
+  linesVisible = 0;
+  readerInner.innerHTML = '';
+  readerNext.classList.remove('show');
+  readingButtonMode = false;
+
+  act.lines.forEach((text, i) => {
+    const p = document.createElement('p');
+    p.className = 'reader-line';
+    const chars = [...text];
+    chars.forEach((ch, ci) => {
+      const span = document.createElement('span');
+      span.className = 'ch';
+      span.textContent = ch;
+      span.style.animationDelay = (ci * 0.04) + 's';
+      p.appendChild(span);
+    });
+    readerInner.appendChild(p);
+  });
+
+  reader.classList.add('show');
+
+  // 萤火进入阅读模式,围绕当前行盘旋
+  fireflyTarget = 'reading-line';
+
+  setTimeout(() => showNextLine(), 400);
+}
+
+function showNextLine() {
+  const lines = readerInner.querySelectorAll('.reader-line');
+  if (linesVisible < lines.length) {
+    const currentLineEl = lines[linesVisible];
+    currentLineEl.classList.add('visible');
+    // 萤火跟随当前行
+    readingLineEl = currentLineEl;
+
+    const text = currentLines[linesVisible] || '';
+    const delay = Math.max(1600, text.length * 120 + 800);
+    linesVisible++;
+    if (linesVisible < lines.length) {
+      setTimeout(showNextLine, delay);
+    } else {
+      // 最后一段显示完,萤火挪到按钮附近
+      setTimeout(() => {
+        readingButtonMode = true;
+        readerNext.classList.add('show');
+        if (collectedActs.size === ACTS.length && !ACTS.some((_, i) => !collectedActs.has(i))) {
+          readerNext.textContent = '让花绽放';
+        } else {
+          readerNext.textContent = '下一朵';
+        }
+      }, delay);
+    }
+  }
+}
+
+readerNext.addEventListener('click', closeReader);
+
+function closeReader() {
+  // 逐字反向淡出 (从后往前波浪式消失)
+  const allChars = readerInner.querySelectorAll('.ch');
+  const totalChars = allChars.length;
+  allChars.forEach((ch, i) => {
+    const reverseIdx = totalChars - 1 - i;
+    ch.style.transitionDelay = (reverseIdx * 0.018) + 's';
+    ch.classList.add('fading');
+  });
+  readerNext.classList.remove('show');
+  readingButtonMode = false;
+
+  // 字消失差不多后,整个浮层再淡出
+  const fadeDuration = Math.max(600, totalChars * 18 + 400);
+  setTimeout(() => {
+    reader.classList.remove('show');
+    // 萤火切出阅读模式,准备飞去下一朵
+    readingLineEl = null;
+    const nextIdx = currentAct + 1;
+    if (collectedActs.size < ACTS.length && nextIdx < ACTS.length) {
+      fireflyTarget = nextIdx;
+    }
+  }, fadeDuration);
+
+  setTimeout(() => {
+    if (collectedActs.size === ACTS.length) {
+      toEnding();
+    } else {
+      activateFlower(currentAct + 1);
+    }
+  }, fadeDuration + 800);
+}
+
+// ================================================================
+// 花瓣粒子
+// ================================================================
+function burstPetals(x, y, count) {
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'petal';
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    const size = 8 + Math.random() * 12;
+    const isWhite = Math.random() > 0.4;
+    const color = isWhite
+      ? `rgba(255, 245, 250, ${0.8 + Math.random() * 0.2})`
+      : `rgba(255, ${180 + Math.random() * 50}, ${210 + Math.random() * 30}, ${0.7 + Math.random() * 0.3})`;
+    p.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 20 20"><ellipse cx="10" cy="10" rx="9" ry="6" fill="${color}" transform="rotate(${Math.random()*180} 10 10)"/></svg>`;
+    document.body.appendChild(p);
+
+    const angle = Math.random() * Math.PI * 2;
+    const vel = 70 + Math.random() * 100;
+    const vx = Math.cos(angle) * vel;
+    const vy = Math.sin(angle) * vel - 30;
+    const rot = (Math.random() - 0.5) * 900;
+
+    p.animate([
+      { transform: 'translate(0,0) rotate(0)', opacity: 1 },
+      { transform: `translate(${vx*0.5}px, ${vy*0.4 + 60}px) rotate(${rot*0.5}deg)`, opacity: 0.9, offset: 0.3 },
+      { transform: `translate(${vx}px, ${vy + 260}px) rotate(${rot}deg)`, opacity: 0 }
+    ], { duration: 2000 + Math.random() * 800, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)' })
+      .onfinish = () => p.remove();
+  }
+}
+
+// 环境飘落花瓣
+function ambientPetal() {
+  const gameActive = document.getElementById('scene-game').classList.contains('active');
+  const endActive = document.getElementById('scene-ending').classList.contains('active');
+  if (gameActive || endActive) {
+    const p = document.createElement('div');
+    p.className = 'petal';
+    const size = 10 + Math.random() * 8;
+    const x = Math.random() * W;
+    p.style.left = x + 'px'; p.style.top = '-30px';
+    const seed = Math.floor(Math.random() * 99999);
+    const rng = mulberry(seed);
+    // 画一朵小满天星
+    p.innerHTML = `
+<svg width="${size}" height="${size}" viewBox="-10 -10 20 20">
+  <g transform="scale(${0.6 + rng()*0.4})">
+    <ellipse cx="0" cy="-4" rx="2.2" ry="2.8" fill="rgba(255,245,250,0.9)"/>
+    <ellipse cx="3.8" cy="-1.2" rx="2.2" ry="2.8" fill="rgba(255,245,250,0.9)" transform="rotate(72 3.8 -1.2)"/>
+    <ellipse cx="2.35" cy="3.25" rx="2.2" ry="2.8" fill="rgba(255,245,250,0.9)" transform="rotate(144 2.35 3.25)"/>
+    <ellipse cx="-2.35" cy="3.25" rx="2.2" ry="2.8" fill="rgba(255,245,250,0.9)" transform="rotate(216 -2.35 3.25)"/>
+    <ellipse cx="-3.8" cy="-1.2" rx="2.2" ry="2.8" fill="rgba(255,245,250,0.9)" transform="rotate(288 -3.8 -1.2)"/>
+    <circle r="1" fill="#ffd99a"/>
+  </g>
+</svg>`;
+    document.body.appendChild(p);
+    const drift = (Math.random() - 0.5) * 140;
+    const duration = 11000 + Math.random() * 7000;
+    p.animate([
+      { transform: 'translate(0,0) rotate(0)', opacity: 0 },
+      { transform: `translate(${drift*0.3}px, ${H*0.3}px) rotate(${rng()*200}deg)`, opacity: 0.8, offset: 0.25 },
+      { transform: `translate(${drift}px, ${H + 60}px) rotate(${rng()*400}deg)`, opacity: 0 }
+    ], { duration, easing: 'linear' })
+      .onfinish = () => p.remove();
+  }
+  setTimeout(ambientPetal, 900 + Math.random() * 700);
+}
+setTimeout(ambientPetal, 3000);
+
+// ================================================================
+// 结尾 —— 画心连线 + 花束绽放
+// ================================================================
+const heartCanvas = document.getElementById('heart-canvas');
+const heartCtx = heartCanvas.getContext('2d');
+function resizeHeart() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  heartCanvas.width = W * dpr; heartCanvas.height = H * dpr;
+  heartCanvas.style.width = W + 'px'; heartCanvas.style.height = H + 'px';
+  heartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+resizeHeart();
+window.addEventListener('resize', resizeHeart);
+
+function heartShape(n, cx, cy, scale) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    pts.push({ x: cx + x * scale, y: cy + y * scale });
+  }
+  return pts;
+}
+
+function drawEndingHeart() {
+  // 心点阵列
+  const cx = W / 2;
+  const cy = H * 0.3;
+  const scale = Math.min(W, H) * 0.022;
+  const pts = heartShape(48, cx, cy, scale);
+
+  // 先画从收集的花位置飞向心的过渡
+  let frame = 0;
+  const totalFrames = 240;
+
+  function step() {
+    heartCtx.clearRect(0, 0, W, H);
+    const prog = Math.min(1, frame / totalFrames);
+    const eased = 1 - Math.pow(1 - prog, 3);
+
+    // 连线
+    const lineProg = Math.min(1, eased * 1.2);
+    const shown = Math.floor(pts.length * lineProg);
+
+    // 整体心形光晕
+    if (lineProg > 0.4) {
+      const haloAlpha = (lineProg - 0.4) * 0.6;
+      const halo = heartCtx.createRadialGradient(cx, cy, 0, cx, cy, scale * 18);
+      halo.addColorStop(0, `rgba(255, 180, 220, ${haloAlpha * 0.4})`);
+      halo.addColorStop(1, 'rgba(255, 180, 220, 0)');
+      heartCtx.fillStyle = halo;
+      heartCtx.beginPath();
+      heartCtx.arc(cx, cy, scale * 18, 0, Math.PI * 2);
+      heartCtx.fill();
+    }
+
+    // 连线
+    heartCtx.beginPath();
+    for (let i = 0; i <= shown; i++) {
+      const p = pts[i % pts.length];
+      if (i === 0) heartCtx.moveTo(p.x, p.y);
+      else heartCtx.lineTo(p.x, p.y);
+    }
+    const lineGrad = heartCtx.createLinearGradient(cx - 80, cy - 80, cx + 80, cy + 80);
+    lineGrad.addColorStop(0, 'rgba(255, 200, 230, 0.9)');
+    lineGrad.addColorStop(1, 'rgba(255, 230, 245, 0.9)');
+    heartCtx.strokeStyle = lineGrad;
+    heartCtx.lineWidth = 1.4;
+    heartCtx.shadowColor = 'rgba(255, 180, 220, 0.9)';
+    heartCtx.shadowBlur = 14;
+    heartCtx.stroke();
+
+    // 节点星
+    for (let i = 0; i < shown; i++) {
+      const p = pts[i];
+      heartCtx.beginPath();
+      heartCtx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      heartCtx.fillStyle = '#ffe4f0';
+      heartCtx.shadowBlur = 18;
+      heartCtx.fill();
+    }
+    heartCtx.shadowBlur = 0;
+
+    frame++;
+    if (frame < totalFrames + 60) requestAnimationFrame(step);
+  }
+  step();
+}
+
+function toEnding() {
+  hideFirefly();
+  document.getElementById('scene-game').classList.remove('active');
+  const ending = document.getElementById('scene-ending');
+  ending.classList.add('active');
+  ending.classList.add('show');
+
+  // 先画心
+  setTimeout(drawEndingHeart, 300);
+
+  // 心画完后,花束从心中绽放
+  setTimeout(() => {
+    const bw = document.getElementById('bouquet-wrap');
+    bw.innerHTML = bouquetSVG();
+    bw.classList.add('bloom');
+    // 花束绽放时放一把花瓣
+    setTimeout(() => {
+      const rect = bw.getBoundingClientRect();
+      burstPetals(rect.left + rect.width / 2, rect.top + rect.height * 0.4, 20);
+    }, 400);
+  }, 3200);
+}
+
+// ================================================================
+// 场景切换
+// ================================================================
+document.getElementById('btn-open').addEventListener('click', () => {
+  document.getElementById('scene-cover').classList.remove('active');
+  buildGameScene();
+  setTimeout(() => {
+    document.getElementById('scene-game').classList.add('active');
+    startFirefly();
+  }, 400);
+  // 尝试播放 BGM
+  tryPlayBgm();
+});
+
+document.getElementById('btn-replay').addEventListener('click', () => {
+  heartCtx.clearRect(0, 0, W, H);
+  const ending = document.getElementById('scene-ending');
+  ending.classList.remove('active', 'show');
+  document.getElementById('bouquet-wrap').classList.remove('bloom');
+  document.getElementById('bouquet-wrap').innerHTML = '';
+  fireflyRunning = false;
+  fireflyTrail = [];
+  firefly.style.display = 'none';
+  setTimeout(() => {
+    document.getElementById('scene-cover').classList.add('active');
+  }, 600);
+});
+
+// ================================================================
+// 视差 —— 陀螺仪/触摸
+// ================================================================
+window.addEventListener('deviceorientation', e => {
+  if (e.beta == null || e.gamma == null) return;
+  parallaxX = Math.max(-20, Math.min(20, e.gamma / 3));
+  parallaxY = Math.max(-15, Math.min(15, (e.beta - 30) / 4));
+});
+// 鼠标视差（桌面）
+document.addEventListener('mousemove', e => {
+  const dx = (e.clientX / W - 0.5) * 2;
+  const dy = (e.clientY / H - 0.5) * 2;
+  parallaxX = dx * 10;
+  parallaxY = dy * 10;
+});
+
+// ================================================================
+// BGM
+// ================================================================
+const bgm = document.getElementById('bgm');
+const audioToggle = document.getElementById('audio-toggle');
+let bgmReady = false;
+let bgmPlaying = false;
+
+bgm.addEventListener('canplay', () => {
+  bgmReady = true;
+  audioToggle.classList.add('show');
+});
+bgm.addEventListener('error', () => {
+  // 没放 bgm.mp3 时静默,不显示按钮
+  audioToggle.style.display = 'none';
+});
+
+function tryPlayBgm() {
+  if (!bgmReady) return;
+  bgm.volume = 0.35;
+  bgm.play().then(() => {
+    bgmPlaying = true;
+    audioToggle.textContent = '♪';
+  }).catch(() => {});
+}
+
+audioToggle.addEventListener('click', () => {
+  if (!bgmReady) return;
+  if (bgmPlaying) {
+    bgm.pause();
+    bgmPlaying = false;
+    audioToggle.textContent = '♪̸';
+    audioToggle.style.opacity = '0.4';
+  } else {
+    bgm.play();
+    bgmPlaying = true;
+    audioToggle.textContent = '♪';
+    audioToggle.style.opacity = '0.75';
+  }
+});
+
+// ================================================================
+// 防误操作
+// ================================================================
+document.addEventListener('touchmove', e => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+let lastTouch = 0;
+document.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTouch <= 300) e.preventDefault();
+  lastTouch = now;
+}, { passive: false });
+
+// 预加载花朵不至于打开就卡顿
+requestIdleCallback ? requestIdleCallback(buildGameScene) : setTimeout(buildGameScene, 1000);
+</script>
+</body>
+</html>
